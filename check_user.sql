@@ -1,0 +1,1 @@
+SELECT id, username, email, credit_score, is_new_user, new_user_until, created_at FROM users WHERE username='钓鱼大师';

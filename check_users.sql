@@ -1,0 +1,1 @@
+SELECT id, username, email, credit_score, is_new_user, new_user_until, user_level, created_at FROM users WHERE username IN ('钓鱼大师', 'testuser', 'liudc');
