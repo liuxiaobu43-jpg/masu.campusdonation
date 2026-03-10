@@ -16,6 +16,9 @@ public class ReportResponse {
     private Report.TargetType targetType;
     private Long targetId;
     private Long reporterId;
+    // 展示用名称
+    private String reporterName;
+    private String targetName;
     private String reasonCode;
     private String reasonText;
     private List<String> evidenceUrls;
@@ -26,4 +29,3 @@ public class ReportResponse {
     private LocalDateTime auditedAt;
     private LocalDateTime createdAt;
 }
-

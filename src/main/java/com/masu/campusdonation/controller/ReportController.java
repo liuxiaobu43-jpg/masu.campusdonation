@@ -3,7 +3,7 @@ package com.masu.campusdonation.controller;
 import com.masu.campusdonation.dto.ApiResponse;
 import com.masu.campusdonation.dto.ReportRequest;
 import com.masu.campusdonation.dto.ReportResponse;
-import com.masu.campusdonation.entity.User;
+import com.masu.campusdonation.security.CustomUserDetails;
 import com.masu.campusdonation.service.ReportService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
@@ -19,7 +19,7 @@ public class ReportController {
 
     @PostMapping
     public ApiResponse<ReportResponse> submit(@Validated @RequestBody ReportRequest request, Authentication authentication) {
-        User principal = authentication != null ? (User) authentication.getPrincipal() : null;
+        CustomUserDetails principal = authentication != null ? (CustomUserDetails) authentication.getPrincipal() : null;
         if (principal == null) {
             throw new IllegalArgumentException("未登录");
         }
@@ -27,4 +27,3 @@ public class ReportController {
         return ApiResponse.success("举报已提交，等待审核", res);
     }
 }
-

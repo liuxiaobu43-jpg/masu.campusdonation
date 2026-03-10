@@ -10,6 +10,7 @@ import com.masu.campusdonation.repository.AuditRecordRepository;
 import com.masu.campusdonation.repository.ClaimRepository;
 import com.masu.campusdonation.repository.CommentRepository;
 import com.masu.campusdonation.service.ItemService;
+import com.masu.campusdonation.service.NotificationService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -36,6 +37,9 @@ public class AdminItemController {
 
     @Autowired
     private CommentRepository commentRepository;
+
+    @Autowired
+    private NotificationService notificationService;
 
     /**
      * 获取物品列表（带分页和筛选）
@@ -99,7 +103,22 @@ public class AdminItemController {
             @PathVariable Long id,
             @RequestParam Item.Status status) {
         try {
-            Item item = itemService.updateItemStatus(id, status);
+            Item item = itemService.findById(id)
+                    .orElseThrow(() -> new IllegalArgumentException("物品不存在"));
+            
+            // 检查是否是下架操作
+            if (status == Item.Status.REMOVED) {
+                // 发送下架通知
+                if (item.getUser() != null) {
+                    notificationService.createItemRemovedNotification(
+                            item.getUser().getId(),
+                            item.getId(),
+                            item.getTitle()
+                    );
+                }
+            }
+            
+            item = itemService.updateItemStatus(id, status);
             return ApiResponse.success("物品状态更新成功", item);
         } catch (IllegalArgumentException e) {
             return ApiResponse.error(400, e.getMessage());
@@ -214,13 +233,21 @@ public class AdminItemController {
             int successCount = 0;
             for (Long id : itemIds) {
                 try {
-                    itemService.updateItemStatus(id, Item.Status.REMOVED);
                     Item item = itemService.findById(id).orElse(null);
                     if (item != null) {
+                        // 发送下架通知
+                        if (item.getUser() != null) {
+                            notificationService.createItemRemovedNotification(
+                                    item.getUser().getId(),
+                                    item.getId(),
+                                    item.getTitle()
+                            );
+                        }
+                        itemService.updateItemStatus(id, Item.Status.REMOVED);
                         item.setRemoveReason(reason);
                         itemService.updateItemStatus(id, item.getStatus());
+                        successCount++;
                     }
-                    successCount++;
                 } catch (Exception e) {
                     System.err.println("下架物品失败 ID=" + id + ": " + e.getMessage());
                 }

@@ -2,9 +2,11 @@ package com.masu.campusdonation;
 import com.masu.campusdonation.entity.Comment;
 import com.masu.campusdonation.entity.Item;
 import com.masu.campusdonation.entity.User;
+import com.masu.campusdonation.entity.Claim;
 import com.masu.campusdonation.repository.CommentRepository;
 import com.masu.campusdonation.repository.ItemRepository;
 import com.masu.campusdonation.repository.UserRepository;
+import com.masu.campusdonation.repository.ClaimRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Configuration;
@@ -32,6 +34,9 @@ public class TestDataInsert implements CommandLineRunner {
 
     @Autowired
     private CommentRepository commentRepository;
+
+    @Autowired
+    private ClaimRepository claimRepository;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -115,8 +120,57 @@ public class TestDataInsert implements CommandLineRunner {
             System.out.println("====================\n");
         }
         
-        // 禁止自动创建测试物品
-        System.out.println("已禁用自动创建测试物品");
+        // 创建测试物品
+        long itemCount = itemRepository.count();
+        if (itemCount < 10) {
+            System.out.println("\n创建测试物品...");
+            
+            // 获取所有用户
+            List<User> allUsers = userRepository.findAll();
+            if (!allUsers.isEmpty()) {
+                User ownerUser = allUsers.get(0); // 使用第一个用户作为物品所有者
+                
+                // 测试物品数据
+                String[][] itemData = {
+                    {"全新大学英语教材", "TEXTBOOK", "NEW", "全新未使用的大学英语教材，包含听力光盘", "SELF_PICKUP", "图书馆前"},
+                    {"九成新笔记本电脑", "ELECTRONICS", "LIKE_NEW", "配置良好的笔记本电脑，适合学生使用", "SELF_PICKUP", "教学楼B区"},
+                    {"运动背包", "DAILY", "GOOD", "结实耐用的运动背包，适合日常使用", "SELF_PICKUP", "操场入口"},
+                    {"文具套装", "STATIONERY", "NEW", "包含钢笔、笔记本等学习用品", "SELF_PICKUP", "教室301"},
+                    {"冬季外套", "CLOTHING", "GOOD", "保暖的冬季外套，适合校园穿着", "SELF_PICKUP", "宿舍楼A栋"},
+                    {"计算器", "ELECTRONICS", "LIKE_NEW", "科学计算器，适合数学课程", "SELF_PICKUP", "图书馆"},
+                    {"雨伞", "DAILY", "NEW", "全新的折叠雨伞，方便携带", "SELF_PICKUP", "教学楼A区"},
+                    {"篮球", "DAILY", "GOOD", "标准篮球，适合校园运动", "SELF_PICKUP", "体育馆"},
+                    {"耳机", "ELECTRONICS", "LIKE_NEW", "有线耳机，音质良好", "SELF_PICKUP", "宿舍区"},
+                    {"书包", "DAILY", "NEW", "时尚耐用的书包，适合学生使用", "SELF_PICKUP", "校门口"}
+                };
+                
+                for (String[] data : itemData) {
+                    Item item = new Item();
+                    item.setUser(ownerUser);
+                    item.setTitle(data[0]);
+                    item.setCategory(Item.Category.valueOf(data[1]));
+                    item.setConditionLevel(Item.ConditionLevel.valueOf(data[2]));
+                    item.setDescription(data[3]);
+                    item.setImages(java.util.Arrays.asList("https://neeko-copilot.bytedance.net/api/text2image?prompt=campus%20donation%20item&size=512x512"));
+                    item.setPickupMethod(Item.PickupMethod.valueOf(data[4]));
+                    item.setPickupLocation(data[5]);
+                    item.setStatus(Item.Status.AVAILABLE);
+                    item.setViewCount(0);
+                    item.setLikeCount(0);
+                    item.setShareCount(0);
+                    
+                    Item savedItem = itemRepository.save(item);
+                    System.out.println("✓ 创建测试物品: ID=" + savedItem.getId() + " - " + savedItem.getTitle());
+                }
+                
+                System.out.println("\n=== 测试物品创建完成 ===");
+                System.out.println("- 创建物品数量: " + (10 - (int)itemCount));
+                System.out.println("- 总物品数量: " + itemRepository.count());
+                System.out.println("========================\n");
+            }
+        } else {
+            System.out.println("\n当前物品数量: " + itemCount + "，无需创建新物品");
+        }
 
         // 显示所有用户信息
         System.out.println("当前所有用户信息：");
@@ -211,7 +265,57 @@ public class TestDataInsert implements CommandLineRunner {
             System.out.println("\n当前评论数量: " + commentCount + "，无需创建新评论");
         }
         
+        // 创建测试领取记录
+        long claimCount = claimRepository.count();
+        if (claimCount < 5) {
+            System.out.println("\n创建测试领取记录...");
+            
+            // 获取所有物品
+            List<Item> allItems = itemRepository.findAll();
+            
+            if (allUsers.size() >= 2 && !allItems.isEmpty()) {
+                User donorUser = allUsers.get(0); // 捐赠者
+                User claimUser1 = allUsers.get(1); // 第一个领取者
+                User claimUser2 = allUsers.size() > 2 ? allUsers.get(2) : allUsers.get(1); // 第二个领取者
+                
+                // 为不同物品创建领取记录
+                for (int i = 0; i < Math.min(5, allItems.size()); i++) {
+                    Item item = allItems.get(i);
+                    User applicant = i % 2 == 0 ? claimUser1 : claimUser2; // 交替使用不同的领取者
+                    
+                    Claim claim = new Claim();
+                    claim.setItem(item);
+                    claim.setApplicant(applicant);
+                    claim.setReason("我需要这个物品，谢谢！");
+                    claim.setContactInfo("13800138000");
+                    claim.setStatus(Claim.Status.COMPLETED); // 设置为已完成状态
+                    claim.setApprovedAt(LocalDateTime.now().minusDays(1));
+                    claim.setCompletedAt(LocalDateTime.now());
+                    claim.setReceiverConfirmed(true);
+                    claim.setReceiverConfirmedAt(LocalDateTime.now());
+                    claim.setDonorConfirmed(true);
+                    claim.setDonorConfirmedAt(LocalDateTime.now());
+                    
+                    // 更新物品状态为已捐赠
+                    item.setStatus(Item.Status.DONATED);
+                    item.setDonatedAt(LocalDateTime.now());
+                    itemRepository.save(item);
+                    
+                    Claim savedClaim = claimRepository.save(claim);
+                    System.out.println("✓ 创建测试领取记录: ID=" + savedClaim.getId() + " - 物品: " + item.getTitle() + " (领取者: " + applicant.getUsername() + ")");
+                }
+                
+                System.out.println("\n=== 测试领取记录创建完成 ===");
+                System.out.println("- 创建领取记录数量: " + (5 - (int)claimCount));
+                System.out.println("- 总领取记录数量: " + claimRepository.count());
+                System.out.println("==============================\n");
+            }
+        } else {
+            System.out.println("\n当前领取记录数量: " + claimCount + "，无需创建新领取记录");
+        }
+        
         System.out.println("\n当前物品数量: " + itemRepository.count());
+        System.out.println("当前领取记录数量: " + claimRepository.count());
         System.out.println("=== TestDataInsert 执行完毕 ===\n");
     }
 }

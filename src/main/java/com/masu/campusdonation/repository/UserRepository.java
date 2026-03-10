@@ -39,6 +39,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
      */
     long countByLastLoginAtAfter(LocalDateTime time);
 
+    long countByCreatedAtAfter(LocalDateTime time);
+
     Page<User> findByRegistrationStatus(User.RegistrationStatus status, Pageable pageable);
 
     Page<User> findByRegistrationStatusAndUsernameContainingIgnoreCase(User.RegistrationStatus status, String like, Pageable pageable);

@@ -15,8 +15,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 @Service
 public class AdminUserServiceImpl implements AdminUserService {
+
+    private static final Logger log = LoggerFactory.getLogger(AdminUserServiceImpl.class);
 
     @Autowired
     private UserRepository userRepository;
@@ -54,6 +59,22 @@ public class AdminUserServiceImpl implements AdminUserService {
         // 如果之前有自动冻结的日期，也清除掉，改为手动管理
         user.setFrozenUntil(null);
         userRepository.save(user);
+
+        // 发送封禁提醒邮件
+        if (user.getEmail() != null && !user.getEmail().isBlank()) {
+            String subject = "账号已被冻结 - 校园捐赠系统";
+            String content = String.format(
+                    "您好，%s：\n\n由于违反平台规则，您的账号已被管理员冻结，暂无法登录和使用相关功能。如需申诉，请联系平台管理员。\n\n被冻结账号：%s\n冻结时间：%s\n\n如有疑问，请回复此邮件或通过平台反馈。",
+                    user.getUsername() != null ? user.getUsername() : "用户",
+                    user.getEmail(),
+                    LocalDateTime.now().toString()
+            );
+            try {
+                mailService.sendSimpleMail(user.getEmail(), subject, content);
+            } catch (Exception e) {
+                log.warn("发送冻结提醒邮件失败，userId={}, email={}", userId, user.getEmail(), e);
+            }
+        }
     }
 
     @Override

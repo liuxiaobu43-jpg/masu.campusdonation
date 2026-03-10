@@ -51,6 +51,13 @@ public class LocalStorageService implements StorageService {
         return upload(file, prefix, namePrefix);
     }
 
+    @Override
+    public UploadResponse uploadCertificate(MultipartFile file, Long userId) throws IOException {
+        String prefix = "certificate";
+        String namePrefix = "certificate-" + (userId != null ? userId + "-" : "anon-");
+        return upload(file, prefix, namePrefix);
+    }
+
     private UploadResponse upload(MultipartFile file, String dirPrefix, String namePrefix) throws IOException {
         validateFile(file);
         int width = 0;

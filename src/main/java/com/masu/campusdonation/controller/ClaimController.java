@@ -8,6 +8,8 @@ import com.masu.campusdonation.repository.ClaimRepository;
 import com.masu.campusdonation.repository.ItemRepository;
 import com.masu.campusdonation.repository.UserRepository;
 import com.masu.campusdonation.security.CustomUserDetails;
+import com.masu.campusdonation.service.ClaimService;
+import com.masu.campusdonation.service.NotificationService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,7 +18,6 @@ import org.springframework.web.bind.annotation.*;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/v1/claims")
@@ -31,11 +32,16 @@ public class ClaimController {
     @Autowired
     private UserRepository userRepository;
 
+    @Autowired
+    private NotificationService notificationService;
+
+    @Autowired
+    private ClaimService claimService;
+
     /**
      * 创建认领申请
      */
     @PostMapping
-    @Transactional
     public ApiResponse<?> createClaim(
             @RequestBody Map<String, Object> request,
             Authentication authentication) {
@@ -64,27 +70,8 @@ public class ClaimController {
                 throw new IllegalArgumentException("信用分不足，无法认领该物品");
             }
 
-            // 检查是否已经申请过该物品
-            boolean hasActiveClaim = claimRepository.existsActiveClaimByApplicantIdAndItemId(currentUser.getId(), itemId);
-            System.out.println("=== 检查重复申请 ===");
-            System.out.println("用户ID: " + currentUser.getId());
-            System.out.println("物品ID: " + itemId);
-            System.out.println("是否有活跃申请: " + hasActiveClaim);
-            
-            if (hasActiveClaim) {
-                throw new IllegalArgumentException("您已经申请过该物品，请勿重复申请");
-            }
-
-            // 创建认领申请
-            Claim claim = new Claim();
-            claim.setItem(item);
-            claim.setApplicant(currentUser);
-            claim.setReason(reason);
-            claim.setContactInfo(contactInfo);
-            claim.setStatus(Claim.Status.PENDING);
-
-            Claim savedClaim = claimRepository.save(claim);
-
+            // 委托 Service 执行（带事务+事件发布，内含重复检查和旧申请清理）
+            Claim savedClaim = claimService.createClaim(item, currentUser, reason, contactInfo);
             return ApiResponse.success("认领申请提交成功", savedClaim);
         } catch (IllegalArgumentException e) {
             return ApiResponse.error(400, e.getMessage());
@@ -114,23 +101,18 @@ public class ClaimController {
                 throw new IllegalArgumentException("无权限处理此认领申请");
             }
 
+            // 验证申请状态：只有PENDING才能同意
+            if (claim.getStatus() != Claim.Status.PENDING) {
+                throw new IllegalArgumentException("该申请当前状态无法同意");
+            }
+
             // 验证物品状态
             if (item.getStatus() != Item.Status.AVAILABLE) {
                 throw new IllegalArgumentException("物品当前不可认领");
             }
 
-            // 同意认领申请
-            claim.setStatus(Claim.Status.APPROVED); // 已通过
-            claim.setApprovedAt(LocalDateTime.now());
-
-            // 更新物品状态为已保留
-            item.setStatus(Item.Status.RESERVED);
-            item.setReservedAt(LocalDateTime.now());
-
-            itemRepository.save(item);
-            Claim updatedClaim = claimRepository.save(claim);
-
-            return ApiResponse.success("已同意认领申请", updatedClaim);
+            Claim updated = claimService.approveClaim(claim);
+            return ApiResponse.success("已同意认领申请", updated);
         } catch (IllegalArgumentException e) {
             return ApiResponse.error(400, e.getMessage());
         } catch (Exception e) {
@@ -149,7 +131,8 @@ public class ClaimController {
             Authentication authentication) {
         try {
             User currentUser = getCurrentUser(authentication);
-            String rejectionReason = request != null ? request.get("rejectionReason") : "申请未通过";
+            String rejectionReason = (request != null && request.get("rejectionReason") != null)
+                    ? request.get("rejectionReason") : "申请未通过";
 
             // 验证认领申请是否存在
             Claim claim = claimRepository.findById(id)
@@ -161,13 +144,13 @@ public class ClaimController {
                 throw new IllegalArgumentException("无权限处理此认领申请");
             }
 
-            // 拒绝认领申请
-            claim.setStatus(Claim.Status.REJECTED);
-            claim.setRejectionReason(rejectionReason);
+            // 验证申请状态：只有PENDING才能拒绝
+            if (claim.getStatus() != Claim.Status.PENDING) {
+                throw new IllegalArgumentException("该申请当前状态无法拒绝");
+            }
 
-            Claim updatedClaim = claimRepository.save(claim);
-
-            return ApiResponse.success("已拒绝认领申请", updatedClaim);
+            Claim updated = claimService.rejectClaim(claim, rejectionReason);
+            return ApiResponse.success("已拒绝认领申请", updated);
         } catch (IllegalArgumentException e) {
             return ApiResponse.error(400, e.getMessage());
         } catch (Exception e) {
@@ -181,6 +164,7 @@ public class ClaimController {
      * 只有发布者先确认交出后，领取者才能确认收到
      */
     @PostMapping("/{id}/confirm-receive")
+    @Transactional
     public ApiResponse<?> confirmReceive(
             @PathVariable Long id,
             Authentication authentication) {
@@ -217,9 +201,8 @@ public class ClaimController {
             item.setDonatedAt(LocalDateTime.now());
 
             itemRepository.save(item);
-            Claim updatedClaim = claimRepository.save(claim);
-
-            return ApiResponse.success("确认收到成功，交易进入待评价状态", updatedClaim);
+            Claim updated = claimRepository.save(claim);
+            return ApiResponse.success("确认收到成功，交易进入待评价状态", updated);
         } catch (IllegalArgumentException e) {
             return ApiResponse.error(400, e.getMessage());
         } catch (Exception e) {
@@ -233,6 +216,7 @@ public class ClaimController {
      * 只设置donorConfirmed标志，不改变状态，等待领取者确认收到
      */
     @PostMapping("/{id}/confirm-donate")
+    @Transactional
     public ApiResponse<?> confirmDonate(
             @PathVariable Long id,
             Authentication authentication) {
@@ -257,10 +241,8 @@ public class ClaimController {
             // 确认交出（只设置标志，不改变状态）
             claim.setDonorConfirmed(true);
             claim.setDonorConfirmedAt(LocalDateTime.now());
-
-            Claim updatedClaim = claimRepository.save(claim);
-
-            return ApiResponse.success("确认交出成功，等待领取者确认收到", updatedClaim);
+            Claim updated = claimRepository.save(claim);
+            return ApiResponse.success("确认交出成功，等待领取者确认收到", updated);
         } catch (IllegalArgumentException e) {
             return ApiResponse.error(400, e.getMessage());
         } catch (Exception e) {

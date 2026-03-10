@@ -48,6 +48,13 @@ public class OssStorageService implements StorageService {
         return upload(file, prefix, namePrefix);
     }
 
+    @Override
+    public UploadResponse uploadCertificate(MultipartFile file, Long userId) throws IOException {
+        String prefix = props.getCertificateDir();
+        String namePrefix = "certificate-" + (userId != null ? userId + "-" : "anon-");
+        return upload(file, prefix, namePrefix);
+    }
+
     private UploadResponse upload(MultipartFile file, String dirPrefix, String namePrefix) throws IOException {
         validateFile(file);
         // 尝试获取图片尺寸，但不强制要求所有图片类型都支持

@@ -22,6 +22,8 @@ public class OssProperties {
     private String avatarDir = "avatar/";
     /** Optional: directory prefix for item images */
     private String itemDir = "item/";
+    /** Optional: directory prefix for certificate images */
+    private String certificateDir = "certificate/";
     /** Optional: max file size for uploads in bytes, default 5MB */
     private long maxSizeBytes = 5 * 1024 * 1024;
     /** Optional: allowed content types for uploads, default images only */

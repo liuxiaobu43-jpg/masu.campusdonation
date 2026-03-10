@@ -33,10 +33,11 @@ public class MessageController {
 
     @GetMapping("/conversation/{peerId}")
     public ApiResponse<?> conversation(@PathVariable Long peerId,
+                                       @RequestParam(required = false) Long itemId,
                                        @RequestParam(defaultValue = "20") int limit,
                                        Authentication authentication) {
         Long userId = getCurrentUserId(authentication);
-        List<MessageDtos.MessageResponse> list = messageService.listConversation(userId, peerId, limit);
+        List<MessageDtos.MessageResponse> list = messageService.listConversation(userId, peerId, itemId, limit);
         return ApiResponse.success("获取会话成功", list);
     }
 
@@ -57,9 +58,11 @@ public class MessageController {
     }
 
     @PostMapping("/conversation/{peerId}/read")
-    public ApiResponse<?> markRead(@PathVariable Long peerId, Authentication authentication) {
+    public ApiResponse<?> markRead(@PathVariable Long peerId,
+                                   @RequestParam(required = false) Long itemId,
+                                   Authentication authentication) {
         Long userId = getCurrentUserId(authentication);
-        messageService.markConversationAsRead(userId, peerId);
+        messageService.markConversationAsRead(userId, peerId, itemId);
         return ApiResponse.success("已标记为已读", null);
     }
     

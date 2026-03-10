@@ -84,7 +84,6 @@ public class CommentService {
 
         Comment savedComment = commentRepository.save(comment);
         log.info("用户 {} 对物品 {} 发表了评论 {}", user.getId(), itemId, savedComment.getId());
-
         // 发送通知
         if (parentId != null && parentComment != null) {
             // 回复评论：通知被回复的用户
@@ -92,6 +91,7 @@ public class CommentService {
                 notificationService.createCommentReplyNotification(
                         parentComment.getUser().getId(),
                         itemId,
+                        savedComment.getId(),
                         item.getTitle(),
                         user.getUsername()
                 );
@@ -102,6 +102,7 @@ public class CommentService {
                 notificationService.createCommentNotification(
                         item.getUser().getId(),
                         itemId,
+                        savedComment.getId(),
                         item.getTitle(),
                         user.getUsername()
                 );

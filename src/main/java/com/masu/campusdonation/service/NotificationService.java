@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -24,25 +25,39 @@ public class NotificationService {
     @Autowired
     private UserRepository userRepository;
 
+
     /**
-     * 创建通知
+     * 创建通知（在独立事务中执行，避免失败时污染外部事务）
      */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Notification createNotification(Long userId, Notification.Type type, String title, String content, Long relatedId) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("用户不存在"));
+        return createNotification(userId, type, title, content, relatedId, null);
+    }
 
-        Notification notification = new Notification();
-        notification.setUser(user);
-        notification.setType(type);
-        notification.setTitle(title);
-        notification.setContent(content);
-        notification.setRelatedId(relatedId);
-        notification.setIsRead(false);
-        notification.setCreatedAt(LocalDateTime.now());
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    private Notification createNotification(Long userId, Notification.Type type, String title, String content, Long relatedId, Long commentId) {
+        try {
+            User user = userRepository.findById(userId)
+                    .orElseThrow(() -> new RuntimeException("用户不存在"));
 
-        notification = notificationRepository.save(notification);
-        log.info("创建通知成功，用户ID: {}, 类型: {}, 标题: {}", userId, type, title);
-        return notification;
+            Notification notification = new Notification();
+            notification.setUser(user);
+            notification.setType(type);
+            notification.setTitle(title);
+            notification.setContent(content);
+            notification.setRelatedId(relatedId);
+            notification.setCommentId(commentId);
+            notification.setIsRead(false);
+            notification.setCreatedAt(LocalDateTime.now());
+
+            notification = notificationRepository.save(notification);
+            log.info("创建通知成功，用户ID: {}, 类型: {}, 标题: {}, relatedId: {}, commentId: {}", userId, type, title, relatedId, commentId);
+            return notification;
+        } catch (Exception e) {
+            log.error("创建通知失败，用户ID: {}, 类型: {}, 标题: {}", userId, type, title, e);
+            // 捕获异常，避免影响外部事务
+            return null;
+        }
     }
 
     /**
@@ -150,18 +165,28 @@ public class NotificationService {
     /**
      * 创建评论通知（给物品发布者）
      */
-    public Notification createCommentNotification(Long itemOwnerId, Long itemId, String itemTitle, String commenterName) {
-        String title = "新评论通知";
-        String content = String.format("用户 %s 评论了您的物品《%s》", commenterName, itemTitle);
-        return createNotification(itemOwnerId, Notification.Type.comment, title, content, itemId);
+    public Notification createCommentNotification(Long itemOwnerId, Long itemId, Long commentId, String itemTitle, String commenterName) {
+        // 与回复通知保持同一风格
+        String title = "新回复通知";
+        String content = String.format("用户 %s 回复了您在物品《%s》下的评论", commenterName, itemTitle);
+        return createNotification(itemOwnerId, Notification.Type.comment, title, content, itemId, commentId);
     }
 
     /**
      * 创建评论回复通知（给被回复的用户）
      */
-    public Notification createCommentReplyNotification(Long repliedUserId, Long itemId, String itemTitle, String replierName) {
+    public Notification createCommentReplyNotification(Long repliedUserId, Long itemId, Long commentId, String itemTitle, String replierName) {
         String title = "新回复通知";
         String content = String.format("用户 %s 回复了您在物品《%s》下的评论", replierName, itemTitle);
-        return createNotification(repliedUserId, Notification.Type.comment, title, content, itemId);
+        return createNotification(repliedUserId, Notification.Type.comment, title, content, itemId, commentId);
+    }
+
+    /**
+     * 创建物品下架通知（给物品发布者）
+     */
+    public Notification createItemRemovedNotification(Long userId, Long itemId, String itemTitle) {
+        String title = "物品已下架";
+        String content = String.format("经审核，您发布的物品\"%s\"出现违规，现在已下架", itemTitle);
+        return createNotification(userId, Notification.Type.system, title, content, itemId);
     }
 }

@@ -3,7 +3,7 @@ package com.masu.campusdonation.controller.admin;
 import com.masu.campusdonation.dto.ApiResponse;
 import com.masu.campusdonation.dto.ReportResponse;
 import com.masu.campusdonation.entity.Report;
-import com.masu.campusdonation.entity.User;
+import com.masu.campusdonation.security.CustomUserDetails;
 import com.masu.campusdonation.service.ReportService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -30,7 +30,7 @@ public class AdminReportController {
     public ApiResponse<ReportResponse> approve(@PathVariable Long id,
                                                @RequestParam(required = false) String auditNote,
                                                Authentication authentication) {
-        User principal = authentication != null ? (User) authentication.getPrincipal() : null;
+        CustomUserDetails principal = authentication != null ? (CustomUserDetails) authentication.getPrincipal() : null;
         Long adminId = principal != null ? principal.getId() : null;
         ReportResponse res = reportService.approve(id, adminId, auditNote);
         return ApiResponse.success("审核通过", res);
@@ -40,10 +40,9 @@ public class AdminReportController {
     public ApiResponse<ReportResponse> reject(@PathVariable Long id,
                                               @RequestParam(required = false) String auditNote,
                                               Authentication authentication) {
-        User principal = authentication != null ? (User) authentication.getPrincipal() : null;
+        CustomUserDetails principal = authentication != null ? (CustomUserDetails) authentication.getPrincipal() : null;
         Long adminId = principal != null ? principal.getId() : null;
         ReportResponse res = reportService.reject(id, adminId, auditNote);
         return ApiResponse.success("已拒绝", res);
     }
 }
-

@@ -70,12 +70,6 @@ public interface ClaimRepository extends JpaRepository<Claim, Long> {
     @Query("SELECT c FROM Claim c WHERE c.applicant.id = :applicantId AND c.item.id = :itemId")
     List<Claim> findByApplicantIdAndItemId(@Param("applicantId") Long applicantId, @Param("itemId") Long itemId);
 
-    /**
-     * 删除用户对特定物品的旧申请（REJECTED、CANCELLED 状态）
-     */
-    @Modifying(clearAutomatically = true)
-    @Query("DELETE FROM Claim c WHERE c.applicant.id = :applicantId AND c.item.id = :itemId AND c.status IN ('REJECTED', 'CANCELLED')")
-    void deleteOldClaims(@Param("applicantId") Long applicantId, @Param("itemId") Long itemId);
 
     /**
      * 按状态统计申请数量

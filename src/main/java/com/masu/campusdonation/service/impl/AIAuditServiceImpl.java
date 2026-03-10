@@ -338,6 +338,15 @@ public class AIAuditServiceImpl implements AIAuditService {
             return result;
         }
 
+        // 检查图片URL中是否包含二维码相关关键词
+        if (containsQRCodeKeywords(lowerUrl)) {
+            result.setPass(false);
+            result.setReason("图片可能包含二维码，禁止上传含有联系方式的图片");
+            result.setConfidence(8);
+            result.setOptimizationSuggestion("请上传不包含二维码的物品图片");
+            return result;
+        }
+
         // AI 调用失败时，默认通过审核（生产环境建议）
         // 可以在这里添加更多基于规则的检测
 
@@ -347,6 +356,23 @@ public class AIAuditServiceImpl implements AIAuditService {
         result.setOptimizationSuggestion("建议使用清晰、光线良好的物品照片，确保图片中不包含任何联系方式");
 
         return result;
+    }
+
+    /**
+     * 检测图片URL中是否包含二维码相关关键词
+     */
+    private boolean containsQRCodeKeywords(String imageUrl) {
+        // 二维码相关关键词
+        List<String> qrCodeKeywords = Arrays.asList(
+            "qrcode", "qr-code", "qr_code", "二维码", "wechat", "weixin", "alipay", "qq", "contact", "phone", "mobile"
+        );
+        
+        for (String keyword : qrCodeKeywords) {
+            if (imageUrl.toLowerCase().contains(keyword)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override

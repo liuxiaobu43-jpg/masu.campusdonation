@@ -50,8 +50,8 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
             .antMatchers("/api/v1/auth/**", "/", "/index.html", "/static/**").permitAll()
             // 上传文件访问无需认证
             .antMatchers("/uploads/**").permitAll()
-            // WebSocket端点无需认证（认证在握手阶段进行）
-            .antMatchers("/ws/**", "/sockjs/**").permitAll()
+            // 证件上传开放（注册前需用）
+            .antMatchers(HttpMethod.POST, "/api/v1/upload/certificate").permitAll()
             // 物品相关的GET请求（查询）无需认证
             .antMatchers(HttpMethod.GET, "/api/v1/items/**").permitAll()
             // 物品相关的POST、PUT、DELETE请求需要认证

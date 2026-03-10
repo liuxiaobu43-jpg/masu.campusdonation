@@ -15,6 +15,8 @@ public class StatisticsResponse {
     private Long totalUserCount;
     private Long todayActiveUserCount;
     private Long totalItemCount;
+    private Long newUsersToday;
+    private Long newItemsToday;
     private Long availableItemCount;
     private Long donatedItemCount;
     private List<CategoryStatistics> itemCategoryStats;
@@ -62,5 +64,3 @@ public class StatisticsResponse {
         private Double percentage;
     }
 }
-
-

@@ -205,6 +205,17 @@ public class ItemServiceImpl implements ItemService {
             throw new IllegalArgumentException("无权限下架此物品");
         }
 
+        // 只有可领取状态才能下架，已被认领的物品不能下架
+        if (existingItem.getStatus() == Item.Status.RESERVED) {
+            throw new IllegalArgumentException("物品已被认领，无法下架");
+        }
+        if (existingItem.getStatus() == Item.Status.DONATED) {
+            throw new IllegalArgumentException("物品已完成捐赠，无法下架");
+        }
+        if (existingItem.getStatus() == Item.Status.REMOVED) {
+            throw new IllegalArgumentException("物品已经是下架状态");
+        }
+
         // 更新状态为已下架
         existingItem.setStatus(Item.Status.REMOVED);
         existingItem.setRemoveReason(reason);

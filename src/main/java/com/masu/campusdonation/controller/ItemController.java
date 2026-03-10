@@ -3,6 +3,8 @@ package com.masu.campusdonation.controller;
 import com.masu.campusdonation.dto.*;
 import com.masu.campusdonation.entity.Item;
 import com.masu.campusdonation.entity.User;
+import com.masu.campusdonation.repository.ItemRepository;
+import com.masu.campusdonation.repository.ClaimRepository;
 import com.masu.campusdonation.repository.UserRepository;
 import com.masu.campusdonation.security.CustomUserDetails;
 import com.masu.campusdonation.service.AIAuditService;
@@ -33,6 +35,12 @@ public class ItemController {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private ItemRepository itemRepository;
+
+    @Autowired
+    private ClaimRepository claimRepository;
 
     @Autowired
     private QRCodeService qrCodeService;
@@ -592,6 +600,13 @@ public class ItemController {
             userInfo.setAvatarUrl(item.getUser().getAvatarUrl());
             userInfo.setCreditScore(item.getUser().getCreditScore());
             userInfo.setUserLevel(EnumUtil.toSnakeCase(item.getUser().getUserLevel()));    
+            
+            // 计算捐赠次数和领取次数
+            long donationCount = itemRepository.countByUserId(item.getUser().getId());
+            long claimCount = claimRepository.countByApplicantId(item.getUser().getId());
+            userInfo.setDonationCount((int) donationCount);
+            userInfo.setClaimCount((int) claimCount);
+            
             response.setUser(userInfo);
         }
 

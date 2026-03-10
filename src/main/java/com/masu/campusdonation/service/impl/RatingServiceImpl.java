@@ -194,14 +194,30 @@ public class RatingServiceImpl implements RatingService {
     }
 
     /**
-     * 评价提交后：若认领处于 PENDING_RATING 则标记为 COMPLETED（任意一方评价即可完成）
+     * 评价提交后：若双方都已评价，则将认领标记为 COMPLETED
      */
     private void tryCompleteClaim(Claim claim) {
+        // 已完成则无需重复处理
+        if (claim.getStatus() == Claim.Status.COMPLETED) {
+            return;
+        }
         if (claim.getStatus() == Claim.Status.PENDING_RATING) {
-            claim.setStatus(Claim.Status.COMPLETED);
-            claim.setCompletedAt(LocalDateTime.now());
-            claim.setUpdatedAt(LocalDateTime.now());
-            claimRepository.save(claim);
+            // 检查双方是否都已评价
+            List<Rating> ratings = ratingRepository.findByClaimId(claim.getId());
+
+            boolean donorRated = ratings.stream()
+                .anyMatch(r -> r.getType() == Rating.RatingType.DONOR_TO_RECEIVER);
+
+            boolean receiverRated = ratings.stream()
+                .anyMatch(r -> r.getType() == Rating.RatingType.RECEIVER_TO_DONOR);
+
+            // 只有双方都评价后，才标记为已完成
+            if (donorRated && receiverRated) {
+                claim.setStatus(Claim.Status.COMPLETED);
+                claim.setCompletedAt(LocalDateTime.now());
+                claim.setUpdatedAt(LocalDateTime.now());
+                claimRepository.save(claim);
+            }
         }
     }
 

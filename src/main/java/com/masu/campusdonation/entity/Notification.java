@@ -47,6 +47,9 @@ public class Notification {
     @Column(name = "expires_at")
     private LocalDateTime expiresAt;
 
+    @Column(name = "comment_id")
+    private Long commentId;
+
     public enum Type {
         transaction, credit, comment, message, system, warning, claim_application, claim_approved, claim_rejected, registration_approved, registration_rejected
     }

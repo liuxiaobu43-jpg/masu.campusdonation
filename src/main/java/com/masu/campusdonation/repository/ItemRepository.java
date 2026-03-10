@@ -75,6 +75,8 @@ public interface ItemRepository extends JpaRepository<Item, Long>, JpaSpecificat
     @Query("SELECT COUNT(i) FROM Item i WHERE i.user.id = ?1 AND i.createdAt >= ?2")
     long countByUserIdAndCreatedAtAfter(Long userId, LocalDateTime createdAt);
 
+    long countByCreatedAtAfter(LocalDateTime createdAt);
+
     /**
      * 获取热门推荐物品
      * 综合计算热门度：浏览量、点赞量、认领申请数、新鲜度

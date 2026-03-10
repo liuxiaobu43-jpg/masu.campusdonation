@@ -3,6 +3,7 @@ package com.masu.campusdonation.service;
 import com.masu.campusdonation.dto.ReportRequest;
 import com.masu.campusdonation.dto.ReportResponse;
 import com.masu.campusdonation.entity.Item;
+import com.masu.campusdonation.entity.Notification;
 import com.masu.campusdonation.entity.Report;
 import com.masu.campusdonation.entity.User;
 import com.masu.campusdonation.repository.ItemRepository;
@@ -30,6 +31,8 @@ public class ReportService {
     private ItemRepository itemRepository;
     @Autowired
     private CreditService creditService;
+    @Autowired
+    private NotificationService notificationService;
 
     // 举报原因与扣分映射
     private static final Map<String, Integer> PENALTY_MAP = new HashMap<>();
@@ -79,6 +82,15 @@ public class ReportService {
         Long penalizeUserId = resolveTargetUser(report);
         if (penalizeUserId != null) {
             creditService.deductCreditForReport(penalizeUserId, Math.abs(penalty), auditNote != null ? auditNote : "举报处罚");
+            // 扣分后推送系统通知
+            String content = String.format("经核实，您因涉嫌“%s”，扣除%d分作为惩罚", report.getReasonCode(), Math.abs(penalty));
+            notificationService.createNotification(
+                    penalizeUserId,
+                    Notification.Type.credit,
+                    "信用分扣除",
+                    content,
+                    report.getId()
+            );
         }
         reportRepository.save(report);
         return toResponse(report);
@@ -114,11 +126,33 @@ public class ReportService {
         if (report.getEvidenceUrls() != null && !report.getEvidenceUrls().isEmpty()) {
             urls = List.of(report.getEvidenceUrls().split(","));
         }
+        String reporterName = null;
+        String targetName = null;
+        User reporter = null;
+        if (report.getReporterId() != null) {
+            reporter = userRepository.findById(report.getReporterId()).orElse(null);
+        }
+        if (reporter != null) {
+            reporterName = reporter.getUsername();
+        }
+        if (report.getTargetType() == Report.TargetType.USER) {
+            User targetUser = userRepository.findById(report.getTargetId()).orElse(null);
+            if (targetUser != null) {
+                targetName = targetUser.getUsername();
+            }
+        } else if (report.getTargetType() == Report.TargetType.ITEM) {
+            Item targetItem = itemRepository.findById(report.getTargetId()).orElse(null);
+            if (targetItem != null) {
+                targetName = targetItem.getTitle();
+            }
+        }
         return new ReportResponse(
                 report.getId(),
                 report.getTargetType(),
                 report.getTargetId(),
                 report.getReporterId(),
+                reporterName,
+                targetName,
                 report.getReasonCode(),
                 report.getReasonText(),
                 urls,

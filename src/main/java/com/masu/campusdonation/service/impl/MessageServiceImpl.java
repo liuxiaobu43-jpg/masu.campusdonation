@@ -11,6 +11,7 @@ import com.masu.campusdonation.repository.ItemRepository;
 import com.masu.campusdonation.repository.MessageRepository;
 import com.masu.campusdonation.repository.UserRepository;
 import com.masu.campusdonation.service.MessageService;
+import com.masu.campusdonation.service.NotificationService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
@@ -39,6 +40,9 @@ public class MessageServiceImpl implements MessageService {
 
     @Autowired
     private SimpMessagingTemplate messagingTemplate;
+
+    @Autowired
+    private NotificationService notificationService;
 
     @Override
     public Message send(Long senderId, MessageDtos.SendRequest request) {
@@ -72,6 +76,19 @@ public class MessageServiceImpl implements MessageService {
         }
         conversationRepository.save(convo);
         
+        // 创建通知（小铃铛）
+        try {
+            notificationService.createNotification(
+                    receiver.getId(),
+                    com.masu.campusdonation.entity.Notification.Type.message,
+                    "新私信",
+                    String.format("用户 %s 给你发来一条私信", sender.getUsername()),
+                    convo.getId()
+            );
+        } catch (Exception e) {
+            // ignore notification failure
+        }
+
         // WebSocket消息推送
         WebSocketMessage webSocketMessage = new WebSocketMessage();
         webSocketMessage.setId(saved.getId());
@@ -101,15 +118,22 @@ public class MessageServiceImpl implements MessageService {
     }
 
     @Override
-    public List<MessageDtos.MessageResponse> listConversation(Long currentUserId, Long peerId, int limit) {
+    public List<MessageDtos.MessageResponse> listConversation(Long currentUserId, Long peerId, Long itemId, int limit) {
         User current = userRepository.findById(currentUserId)
                 .orElseThrow(() -> new IllegalArgumentException("用户不存在"));
         User peer = userRepository.findById(peerId)
                 .orElseThrow(() -> new IllegalArgumentException("对方用户不存在"));
 
+        // 找到对应物品的会话用于未读计数（如无item则按用户对）
+        Optional<Conversation> convoOpt = (itemId != null)
+                ? findConversationByItem(current.getId(), peer.getId(), itemId)
+                : findConversation(current.getId(), peer.getId());
+
+        // 拉取最近消息（按双方用户）
         List<Message> messages = messageRepository.findTop20BySenderIdAndReceiverIdOrderByCreatedAtDesc(current.getId(), peer.getId());
         messages.addAll(messageRepository.findTop20BySenderIdAndReceiverIdOrderByCreatedAtDesc(peer.getId(), current.getId()));
         messages.sort((a, b) -> a.getCreatedAt().compareTo(b.getCreatedAt()));
+
         List<MessageDtos.MessageResponse> responses = new ArrayList<>();
         for (Message m : messages) {
             MessageDtos.MessageResponse dto = new MessageDtos.MessageResponse();
@@ -123,8 +147,10 @@ public class MessageServiceImpl implements MessageService {
             responses.add(dto);
         }
 
-        // 标记未读为已读
-        markConversationAsRead(currentUserId, peerId);
+        // 标记未读为已读（针对找到的会话）
+        if (convoOpt.isPresent()) {
+            markConversationAsRead(currentUserId, peerId, itemId);
+        }
         return responses;
     }
 
@@ -180,8 +206,10 @@ public class MessageServiceImpl implements MessageService {
     }
 
     @Override
-    public void markConversationAsRead(Long currentUserId, Long peerId) {
-        Optional<Conversation> convoOpt = findConversation(currentUserId, peerId);
+    public void markConversationAsRead(Long currentUserId, Long peerId, Long itemId) {
+        Optional<Conversation> convoOpt = (itemId != null)
+                ? findConversationByItem(currentUserId, peerId, itemId)
+                : findConversation(currentUserId, peerId);
         if (!convoOpt.isPresent()) {
             return;
         }
@@ -194,7 +222,7 @@ public class MessageServiceImpl implements MessageService {
         }
         conversationRepository.save(convo);
 
-        // 同步更新消息为已读
+        // 同步更新消息为已读（对方发给当前用户的）
         List<Message> messages = messageRepository.findBySenderIdAndReceiverId(peerId, currentUserId);
         for (Message m : messages) {
             if (!Boolean.TRUE.equals(m.getIsRead())) {

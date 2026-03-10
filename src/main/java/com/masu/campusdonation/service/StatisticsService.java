@@ -39,9 +39,12 @@ public class StatisticsService {
         response.setTotalUserCount(userRepository.count());
         response.setOnlineUserCount(getOnlineUserCount());
         response.setTodayActiveUserCount(getTodayActiveUserCount());
+        LocalDateTime todayStart = LocalDateTime.now().withHour(0).withMinute(0).withSecond(0).withNano(0);
+        response.setNewUsersToday(userRepository.countByCreatedAtAfter(todayStart));
 
         // 2. 物品统计
         response.setTotalItemCount(itemRepository.count());
+        response.setNewItemsToday(itemRepository.countByCreatedAtAfter(todayStart));
         response.setAvailableItemCount(itemRepository.countByStatus(Item.Status.AVAILABLE));
         response.setDonatedItemCount(itemRepository.countByStatus(Item.Status.DONATED));
 
@@ -179,12 +182,12 @@ public class StatisticsService {
      */
     private String getCategoryLabel(Item.Category category) {
         switch (category) {
-            case TEXTBOOK: return "教科书";
-            case CLOTHING: return "服装";
-            case ELECTRONICS: return "电子产品";
-            case DAILY: return "日用品";
-            case STATIONERY: return "文具";
-            default: return category.name();
+            case TEXTBOOK: return "教材书籍";
+            case CLOTHING: return "衣物";
+            case ELECTRONICS: return "电子设备";
+            case DAILY: return "生活用品";
+            case STATIONERY: return "学习用品";
+            default: return "其他";
         }
     }
 

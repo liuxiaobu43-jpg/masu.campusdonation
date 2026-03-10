@@ -85,7 +85,18 @@ public class UploadController {
         return ApiResponse.success("批量上传成功", results);
     }
 
+    @PostMapping("/certificate")
+    public ApiResponse<UploadResponse> uploadCertificate(@RequestPart("file") MultipartFile file,
+                                                         Authentication authentication) throws Exception {
+        Long userId = authentication != null ? getCurrentUserId(authentication) : null;
+        UploadResponse resp = storageService.uploadCertificate(file, userId);
+        return ApiResponse.success("上传成功", resp);
+    }
+
     private Long getCurrentUserId(Authentication authentication) {
+        if (authentication == null || authentication.getPrincipal() == null) {
+            throw new IllegalStateException("未登录，无法获取用户信息");
+        }
         CustomUserDetails userDetails = (CustomUserDetails) authentication.getPrincipal();
         return userDetails.getId();
     }

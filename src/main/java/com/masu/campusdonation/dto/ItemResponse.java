@@ -36,6 +36,8 @@ public class ItemResponse {
         private String avatarUrl;
         private Integer creditScore;
         private String userLevel;
+        private Integer donationCount;
+        private Integer claimCount;
     }
 }
 

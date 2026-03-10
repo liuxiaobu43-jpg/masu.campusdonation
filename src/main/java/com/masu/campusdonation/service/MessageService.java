@@ -22,10 +22,11 @@ public interface MessageService {
      * 获取与指定用户的会话记录
      * @param userId 当前用户ID
      * @param peerId 对方用户ID
+     * @param itemId 对话ID
      * @param limit 获取数量限制
      * @return 消息列表
      */
-    List<MessageDtos.MessageResponse> listConversation(Long userId, Long peerId, int limit);
+    List<MessageDtos.MessageResponse> listConversation(Long userId, Long peerId, Long itemId, int limit);
 
     /**
      * 获取所有会话列表
@@ -45,9 +46,10 @@ public interface MessageService {
      * 标记与指定用户的会话为已读
      * @param userId 当前用户ID
      * @param peerId 对方用户ID
+     * @param itemId 对话ID
      */
-    void markConversationAsRead(Long userId, Long peerId);
-    
+    void markConversationAsRead(Long userId, Long peerId, Long itemId);
+
     /**
      * 标记单条消息为已读
      * @param messageId 消息ID

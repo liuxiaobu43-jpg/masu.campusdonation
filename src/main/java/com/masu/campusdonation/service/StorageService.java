@@ -11,6 +11,7 @@ public interface StorageService {
 
     UploadResponse uploadItemImage(MultipartFile file, Long userId, Long itemId) throws IOException;
 
+    UploadResponse uploadCertificate(MultipartFile file, Long userId) throws IOException;
+
     void validateFiles(List<MultipartFile> files, int maxCount);
 }
-
